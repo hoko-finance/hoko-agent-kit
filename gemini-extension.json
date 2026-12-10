@@ -1,0 +1,25 @@
+{
+  "name": "hoko-agent-kit",
+  "version": "0.1.0",
+  "description": "Review your Hoko crypto perpetuals and options trading history through a read-only Hoko API Key: read-only MCP tools plus the hoko-trade-review skill.",
+  "contextFileName": "GEMINI.md",
+  "mcpServers": {
+    "hoko": {
+      "command": "node",
+      "args": ["${extensionPath}${/}scripts${/}mcp-launch.mjs"]
+    }
+  },
+  "settings": [
+    {
+      "name": "Hoko API Key",
+      "description": "Read-only key from Hoko → Settings → Hoko API Key (starts with hk_). Leave empty to use only the public market-data tools.",
+      "envVar": "HOKO_API_KEY",
+      "sensitive": true
+    },
+    {
+      "name": "Hoko API URL",
+      "description": "Empty = live (https://app.hoko.finance/api). Paper trading keys need https://paper.hoko.finance/api.",
+      "envVar": "HOKO_API_URL"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+// Typecheck everything (sources + tests) with Bun's test types. The build
+// uses tsconfig.build.json, which only sees src/ and Node's types — so a Bun-
+// only API used in src/ fails the build instead of failing on users' Node.
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2023"],
+    "types": ["bun"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "verbatimModuleSyntax": true,
+    "exactOptionalPropertyTypes": false,
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "include": ["src", "test"]
+}

@@ -1,0 +1,16 @@
+{
+  "name": "hoko-terminal",
+  "description": "Hoko's plugins for AI assistants",
+  "owner": {
+    "name": "Hoko",
+    "url": "https://github.com/hoko-finance"
+  },
+  "plugins": [
+    {
+      "name": "hoko",
+      "source": "./",
+      "description": "Read-only Hoko trading history tools (MCP) and the hoko-trade-review skill",
+      "category": "finance"
+    }
+  ]
+}
