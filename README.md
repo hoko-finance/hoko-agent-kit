@@ -72,7 +72,7 @@ export HOKO_API_KEY=hk_...                            # never commit it
 
 ```text
 /plugin marketplace add hoko-finance/hoko-agent-kit
-/plugin install hoko@hoko-finance
+/plugin install hoko@hoko-terminal
 ```
 
 Claude Code 2.1.275+ can do both in one step:
@@ -185,7 +185,7 @@ bun install && bun run build      # or: npm install && npm run build
 
 - **Claude Code:** `claude --plugin-dir /path/to/hoko-agent-kit` (this
   session only), or `/plugin marketplace add /path/to/hoko-agent-kit` then
-  `/plugin install hoko@hoko-finance` — a marketplace added from a local
+  `/plugin install hoko@hoko-terminal` — a marketplace added from a local
   path loads the plugin in place, so it uses your build.
 - **Gemini CLI:** `gemini extensions install /path/to/hoko-agent-kit`.
 - **Everything else:** replace the `npx …` command with
@@ -306,7 +306,7 @@ Key 只在签发它的部署上有效：实盘 `https://app.hoko.finance/api`（
 - **Claude Code**：在启动 Claude Code 的环境里设置 `HOKO_API_KEY`（模拟交易
   再加 `HOKO_API_URL`），然后
   `/plugin marketplace add hoko-finance/hoko-agent-kit`、
-  `/plugin install hoko@hoko-finance`。插件同时带上 MCP 服务器与复盘 Skill。
+  `/plugin install hoko@hoko-terminal`。插件同时带上 MCP 服务器与复盘 Skill。
 - **Codex CLI**：在 `~/.codex/config.toml` 加上文 `[mcp_servers.hoko]` 一段
   （`env_vars` 转发环境变量）；Skill 复制到 `~/.agents/skills/hoko-trade-review`。
 - **Gemini CLI**：`gemini extensions install https://github.com/hoko-finance/hoko-agent-kit`，
