@@ -60,6 +60,97 @@ npx -y -p hoko-agent-kit@0.1.0 hoko-mcp
 (Node.js 20+. `-p` is needed because the package has two commands, `hoko` and
 `hoko-mcp`.) Pin the version and update it when you want a newer one.
 
+### Remote server (nothing to install)
+
+> **Status:** the remote server ships with the next Hoko release; until it is
+> deployed these URLs answer 404. The client steps below follow each
+> client's documentation and have not all been tried yet.
+
+Hoko also runs the same read-only tools as a remote MCP server (Streamable
+HTTP). This is the only way in for clients that can't run local programs —
+claude.ai on the web and mobile, ChatGPT — and it works in the others too.
+
+| Deployment | MCP server URL |
+| --- | --- |
+| Live (Hoko Terminal) | `https://app.hoko.finance/api/mcp` |
+| Paper trading | `https://paper.hoko.finance/api/mcp` |
+
+Two ways to sign in:
+
+- **Sign in with Hoko (OAuth)** — recommended. The client opens a Hoko page
+  where you log in and approve the connection. The page shows which app is
+  asking and where the approval is sent; reading trade notes and playbooks
+  is a separate, unticked option. Approved apps are listed under
+  **设置 (Settings) → 已授权的应用 (Connected apps)** and can be
+  disconnected there. A connection stays until you disconnect it or it goes
+  unused for 30 days.
+- **A Hoko API Key** as `Authorization: Bearer hk_…`, for clients that take
+  custom headers. Don't do this in a shared workspace: everyone using that
+  connector reads *your* records.
+
+Per client:
+
+- **claude.ai (web, desktop, mobile):** add a custom connector with the URL
+  above and sign in with Hoko when asked. On Team / Enterprise plans an owner
+  adds it for the organisation; each member then signs in with their own
+  Hoko account.
+- **ChatGPT:** add the URL as a custom connector / app (developer mode). It
+  supports OAuth only, so sign in with Hoko. Which ChatGPT plans can add
+  custom connectors is decided by OpenAI and has changed over time.
+- **Claude Code:**
+
+  ```bash
+  claude mcp add --transport http hoko https://app.hoko.finance/api/mcp
+  ```
+
+  then run `/mcp` in Claude Code to sign in. Or with a key instead of
+  OAuth (Claude Code does **not** fall back to OAuth when a header it was
+  given is refused, so remove the header if the key is revoked):
+
+  ```bash
+  claude mcp add --transport http hoko https://app.hoko.finance/api/mcp --header "Authorization: Bearer $HOKO_API_KEY"
+  ```
+
+- **Codex CLI** (`~/.codex/config.toml`):
+
+  ```toml
+  [mcp_servers.hoko]
+  url = "https://app.hoko.finance/api/mcp"
+  # with a key; leave this out and run `codex mcp login hoko` for OAuth
+  bearer_token_env_var = "HOKO_API_KEY"
+  ```
+
+- **Cursor** (`~/.cursor/mcp.json`) — leave `headers` out to sign in with
+  OAuth instead:
+
+  ```json
+  {
+    "mcpServers": {
+      "hoko": {
+        "url": "https://app.hoko.finance/api/mcp",
+        "headers": { "Authorization": "Bearer ${env:HOKO_API_KEY}" }
+      }
+    }
+  }
+  ```
+
+- **Gemini CLI** (`~/.gemini/settings.json`) — same, `headers` optional:
+
+  ```json
+  {
+    "mcpServers": {
+      "hoko": {
+        "httpUrl": "https://app.hoko.finance/api/mcp",
+        "headers": { "Authorization": "Bearer $HOKO_API_KEY" }
+      }
+    }
+  }
+  ```
+
+The remote server has the same tools and returns the same data as the local
+one. What it doesn't bring is the `hoko-trade-review` skill — install the
+plugin / extension (below) or copy the skill folder if you want it.
+
 ### Claude Code (plugin: MCP server + skill)
 
 Set the key in the environment Claude Code starts from (e.g. your shell
@@ -257,6 +348,8 @@ Unlike the MCP tools, list commands follow `nextCursor` themselves, up to
   default). The tools tell the assistant to read them only when you ask.
 - **Revoke any time** in Hoko → 设置 (Settings) → Hoko API Key, where each
   key shows when it was last used. A revoked key stops working immediately.
+  Connections made with "Sign in with Hoko" (remote server) are listed and
+  disconnected under 设置 → 已授权的应用 (Connected apps) the same way.
 - Market data that Hoko doesn't store is fetched by the assistant directly
   from the exchange's public API — the Hoko key is never sent there.
 
@@ -315,6 +408,16 @@ Key 只在签发它的部署上有效：实盘 `https://app.hoko.finance/api`（
 - **Claude Desktop / Cursor / 其他 MCP 客户端**：命令
   `npx -y -p hoko-agent-kit@0.1.0 hoko-mcp`，环境变量 `HOKO_API_KEY`
   （与可选的 `HOKO_API_URL`），JSON 示例见上文。
+- **远程服务器（免安装）**：随下一次 Hoko 发版上线（上线前这两个地址回 404）。
+  实盘 `https://app.hoko.finance/api/mcp`，模拟交易 `https://paper.hoko.finance/api/mcp`。
+  claude.ai（网页 / 桌面 / 手机）、ChatGPT 只能用这种方式：添加自定义连接器，按提示
+  「用 Hoko 登录」（OAuth），在 Hoko 的授权页确认即可；授权页会写明是哪个应用、授权
+  发往哪里，读取交易笔记是单独的选项、默认不勾。已授权的应用在 **设置 → 已授权的
+  应用** 里查看和断开；连接一直有效，直到你断开或 30 天未使用。Claude Code / Codex /
+  Cursor / Gemini 也可以连远程地址，既可 OAuth，也可在请求头里带
+  `Authorization: Bearer hk_…`（共享工作区里别这么做：所有人读到的都是你的记录）。
+  命令与配置见上文 [Remote server](#remote-server-nothing-to-install)。远程服务器的
+  工具和返回与本地版相同，但不带复盘 Skill。
 - **npm 发布前**：克隆本仓库后 `bun install && bun run build`，Claude Code 用
   `claude --plugin-dir <路径>`，Gemini 用 `gemini extensions install <路径>`，
   其他客户端把命令换成 `node <绝对路径>/dist/mcp/index.js`。
@@ -335,5 +438,6 @@ Key 只在签发它的部署上有效：实盘 `https://app.hoko.finance/api`（
 - 交易笔记与交易手册需要额外的 `read:notes` 权限（默认关闭），工具说明要求助手
   只在你要求时读取。
 - 随时可在 Hoko **设置 → Hoko API Key** 吊销，列表里能看到每把 Key 的最近使用
-  时间；吊销立即生效。
+  时间；吊销立即生效。用「用 Hoko 登录」授权的远程连接在 **设置 → 已授权的应用**
+  里同样可以随时断开。
 - Hoko 不存的行情数据由助手直接请求交易所公开接口，Hoko Key 不会发给交易所。
