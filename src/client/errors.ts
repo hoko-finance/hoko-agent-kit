@@ -19,6 +19,7 @@ export type HokoErrorCode =
   | 'unauthorized'
   | 'forbidden'
   | 'not_found'
+  | 'unknown_exchange'
   | 'rate_limited'
   | 'bad_request'
   | 'server_error'
@@ -77,6 +78,8 @@ export function errorFromResponse(
   status: number,
   serverCode: string | undefined,
   baseUrl: string,
+  /** `supported` of an `unknown_exchange` body, already filtered to ids */
+  supported?: readonly string[],
 ): HokoError {
   const extra = (hint: string) =>
     serverCode === undefined ? { status, hint } : { status, serverCode, hint };
@@ -121,9 +124,11 @@ export function errorFromResponse(
         'insufficient_scope',
         'This Hoko API Key does not have permission for this data.',
         extra(
-          'Trade notes need the notes permission (read:notes), which is off ' +
-            `by default. Create a new key in ${SETTINGS_PATH} with the trade ` +
-            'notes permission ticked, then update HOKO_API_KEY.',
+          'Trade notes and trade playbooks need the notes permission ' +
+            '(read:notes), which is off by default and can only be chosen ' +
+            `when a key is created. Create a new key in ${SETTINGS_PATH} ` +
+            'with the trade notes permission ticked, then update ' +
+            'HOKO_API_KEY.',
         ),
       );
     }
@@ -131,6 +136,46 @@ export function errorFromResponse(
       'forbidden',
       'The request was refused (403).',
       extra(`Check the key's permissions in ${SETTINGS_PATH}.`),
+    );
+  }
+  // The public-data routes answer a bad exchange / symbol with their own
+  // codes; "check HOKO_API_URL" would send the user on the wrong errand.
+  if (status === 404 && serverCode === 'unknown_exchange') {
+    const list = supported?.length ? supported.join(', ') : undefined;
+    return new HokoError(
+      'unknown_exchange',
+      'Hoko has no public-data catalog for that exchange.',
+      extra(
+        list
+          ? `Supported exchanges: ${list}.`
+          : 'List the supported exchanges with the data-source catalog ' +
+              '(`hoko sources` / list_data_sources).',
+      ),
+    );
+  }
+  if (
+    status === 422 &&
+    (serverCode === 'invalid_symbol' ||
+      serverCode === 'unsupported_market_type')
+  ) {
+    return new HokoError(
+      'bad_request',
+      'The exchange could not map this symbol.',
+      extra(
+        'Either it is not a Hoko unified symbol (e.g. BTC-USDT-PERP, ' +
+          'BTC-27MAR26-70000-C), or that exchange does not map this kind of ' +
+          'instrument (Bitget: USDT-margined perpetuals only). The ' +
+          "exchange's data-source catalog lists what it maps under " +
+          'symbolRules.',
+      ),
+    );
+  }
+  // A route that exists answering "no such record" (a playbook id)
+  if (status === 404 && serverCode === 'not_found') {
+    return new HokoError(
+      'not_found',
+      'No such record for this user.',
+      extra('Check the id: list the records again and use an id from there.'),
     );
   }
   if (status === 404) {

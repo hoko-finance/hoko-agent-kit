@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { run } from '../src/cli/run.js';
-import { parseTime } from '../src/cli/time.js';
+import { parseTime } from '../src/client/index.js';
 import { captureIo, fakeSleep, mockFetch, TEST_KEY } from './helpers.js';
 
 const NOW = Date.parse('2026-12-10T00:00:00Z');
@@ -74,6 +74,17 @@ describe('commands map to endpoints', () => {
       { fromTs: String(NOW - 30 * 86_400_000) },
     ],
     [['notes'], '/agent/v1/trade-notes', {}],
+    [['playbooks'], '/agent/v1/trade-playbooks', {}],
+    [
+      ['playbooks', '0b5c3a52-6f1e-4c39-9a51-0d8f6a1c2e44'],
+      '/agent/v1/trade-playbooks/0b5c3a52-6f1e-4c39-9a51-0d8f6a1c2e44',
+      {},
+    ],
+    [
+      ['funding', '--symbol', 'BTC-USDT-PERP'],
+      '/agent/v1/funding-payments',
+      { symbol: 'BTC-USDT-PERP' },
+    ],
     [['sources'], '/agent/v1/data-sources', {}],
     [['sources', 'deribit'], '/agent/v1/data-sources/deribit', {}],
     [
@@ -144,6 +155,11 @@ describe('usage errors (exit 2, JSON on stderr)', () => {
     [['history', '--limit', '500'], '--limit'],
     [['frobnicate'], 'Unknown command'],
     [['me', '--bogus'], 'bogus'],
+    // Filters these endpoints don't take (the API would silently ignore them)
+    [['settlements', '--symbol', 'X'], 'not valid for "settlements"'],
+    [['settlements', '--market-type', 'option'], 'not valid for "settlements"'],
+    [['funding', '--market-type', 'perp'], 'not valid for "funding"'],
+    [['playbooks', 'a', 'b'], 'Unexpected argument: b'],
   ];
   for (const [argv, msg] of cases) {
     test(argv.join(' '), async () => {

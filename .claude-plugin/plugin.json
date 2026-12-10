@@ -1,0 +1,31 @@
+{
+  "name": "hoko",
+  "displayName": "Hoko Agent Kit",
+  "version": "0.1.0",
+  "description": "Review your Hoko crypto perpetuals and options trading history with Claude, through a read-only Hoko API Key: an MCP server with read-only tools plus the hoko-trade-review skill.",
+  "author": {
+    "name": "Hoko",
+    "url": "https://github.com/hoko-finance"
+  },
+  "homepage": "https://github.com/hoko-finance/hoko-agent-kit#readme",
+  "repository": "https://github.com/hoko-finance/hoko-agent-kit",
+  "license": "MIT",
+  "keywords": [
+    "trading",
+    "crypto",
+    "options",
+    "perpetuals",
+    "trade-review",
+    "mcp"
+  ],
+  "mcpServers": {
+    "hoko": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/mcp-launch.mjs"],
+      "env": {
+        "HOKO_API_KEY": "${HOKO_API_KEY:-}",
+        "HOKO_API_URL": "${HOKO_API_URL:-https://app.hoko.finance/api}"
+      }
+    }
+  }
+}

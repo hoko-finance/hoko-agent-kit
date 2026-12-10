@@ -28,14 +28,23 @@ export type JsonObject = { [key: string]: Json };
 export type MarketType = 'perp' | 'option' | 'spot';
 export type FillAttribution = 'hoko' | 'all';
 
-/** Every list endpoint is cursor-paginated and filterable like this */
-export interface ListQuery {
+/** Every list endpoint is cursor-paginated and filterable by exchange */
+export interface PageQuery {
   /** Page size (server default 50, max 200) */
   limit?: number;
   /** Opaque cursor from a previous page's `nextCursor` */
   cursor?: string;
   /** Exchange id, e.g. `okx`, `bitget`, `deribit` */
   exchange?: string;
+}
+
+/**
+ * The full filter set. Not every endpoint takes every filter (settlements
+ * take no symbol / market type, funding no market type) — and the server
+ * ignores a filter it doesn't know, which would return unfiltered data that
+ * looks filtered. Each method's parameter type says what it accepts.
+ */
+export interface ListQuery extends PageQuery {
   marketType?: MarketType;
   /** Unified-format symbol, e.g. `BTC-USDT-PERP`, `BTC-27MAR26-70000-C` */
   symbol?: string;
@@ -52,7 +61,8 @@ export interface FillsQuery extends ListQuery, RangeQuery {
    * Required on purpose: `hoko` counts only orders placed through Hoko,
    * `all` adds fills from other clients (the exchange's own app). Both are
    * valid, but they change every statistic's denominator, so the caller has
-   * to choose.
+   * to choose. (The server defaults to `hoko`; this client never relies on
+   * that default.)
    */
   attribution: FillAttribution;
 }
@@ -139,19 +149,34 @@ export class HokoClient {
     return this.get('/agent/v1/fills', { ...query });
   }
 
-  /** Option expiry delivery / exercise records */
-  optionSettlements(query: ListQuery & RangeQuery = {}): Promise<JsonObject> {
+  /** Option expiry delivery / exercise records (no symbol / market filter) */
+  optionSettlements(query: PageQuery & RangeQuery = {}): Promise<JsonObject> {
     return this.get('/agent/v1/option-settlements', { ...query });
   }
 
-  /** Perpetual funding payments ledger */
-  fundingPayments(query: ListQuery & RangeQuery = {}): Promise<JsonObject> {
+  /** Perpetual funding payments ledger (no market-type filter) */
+  fundingPayments(
+    query: PageQuery & RangeQuery & { symbol?: string } = {},
+  ): Promise<JsonObject> {
     return this.get('/agent/v1/funding-payments', { ...query });
   }
 
   /** Trade notes — needs the `read:notes` scope; private, read only on request */
   tradeNotes(query: ListQuery & RangeQuery = {}): Promise<JsonObject> {
     return this.get('/agent/v1/trade-notes', { ...query });
+  }
+
+  /**
+   * The user's trade playbooks (title + updatedAt, no bodies). Needs
+   * `read:notes`: playbooks are the user's own writing, like notes
+   */
+  tradePlaybooks(): Promise<JsonObject> {
+    return this.get('/agent/v1/trade-playbooks');
+  }
+
+  /** One trade playbook in full (`text` + rich `body`); needs `read:notes` */
+  tradePlaybook(id: string): Promise<JsonObject> {
+    return this.get(`/agent/v1/trade-playbooks/${encodeURIComponent(id)}`);
   }
 
   /**
@@ -221,10 +246,15 @@ export class HokoClient {
         continue;
       }
       const text = await res.text();
-      if (!res.ok) {
-        throw errorFromResponse(res.status, errorCodeOf(text), this.baseUrl);
-      }
       const body = parseJson(text);
+      if (!res.ok) {
+        throw errorFromResponse(
+          res.status,
+          errorCodeOf(body),
+          this.baseUrl,
+          supportedOf(body),
+        );
+      }
       if (body === undefined || !isObject(body)) {
         throw new HokoError(
           'invalid_response',
@@ -310,12 +340,25 @@ function isObject(v: Json | undefined): v is JsonObject {
  * code-shaped string is accepted, so arbitrary server text never flows into
  * our messages.
  */
-function errorCodeOf(text: string): string | undefined {
-  const body = parseJson(text);
+function errorCodeOf(body: Json | undefined): string | undefined {
   if (!isObject(body)) return undefined;
   for (const key of ['error', 'code']) {
     const v = body[key];
-    if (typeof v === 'string' && /^[a-z][a-z0-9_]{0,63}$/.test(v)) return v;
+    if (typeof v === 'string' && CODE_PATTERN.test(v)) return v;
   }
   return undefined;
+}
+
+const CODE_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
+
+/**
+ * `supported` of an `unknown_exchange` body (the exchanges that do have a
+ * public-data catalog). Same rule as the code: only id-shaped strings pass.
+ */
+function supportedOf(body: Json | undefined): string[] | undefined {
+  if (!isObject(body) || !Array.isArray(body.supported)) return undefined;
+  const ids = body.supported.filter(
+    (v): v is string => typeof v === 'string' && CODE_PATTERN.test(v),
+  );
+  return ids.length > 0 ? ids.slice(0, 32) : undefined;
 }

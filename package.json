@@ -1,7 +1,18 @@
 {
   "name": "hoko-agent-kit",
   "version": "0.1.0",
-  "description": "Read-only client, CLI and agent skill for reviewing your Hoko trading history with AI assistants",
+  "description": "Read-only MCP server, CLI, client and agent skill for reviewing your Hoko trading history with AI assistants",
+  "keywords": [
+    "hoko",
+    "mcp",
+    "mcp-server",
+    "trading",
+    "crypto",
+    "options",
+    "perpetuals",
+    "agent-skills"
+  ],
+  "homepage": "https://github.com/hoko-finance/hoko-agent-kit#readme",
   "license": "MIT",
   "type": "module",
   "repository": {
@@ -12,7 +23,8 @@
     "node": ">=20"
   },
   "bin": {
-    "hoko": "dist/cli/index.js"
+    "hoko": "dist/cli/index.js",
+    "hoko-mcp": "dist/mcp/index.js"
   },
   "exports": {
     ".": {
@@ -27,7 +39,7 @@
     "README.md"
   ],
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.build.json && chmod +x dist/cli/index.js",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && chmod +x dist/cli/index.js dist/mcp/index.js",
     "typecheck": "tsc -p tsconfig.json",
     "test": "bun test",
     "lint": "biome check .",
@@ -37,8 +49,13 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.7",
+    "@modelcontextprotocol/client": "2.4.0",
     "@types/bun": "1.4.4",
     "@types/node": "^20.19.43",
     "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.4.0",
+    "zod": "^4.6.7"
   }
 }

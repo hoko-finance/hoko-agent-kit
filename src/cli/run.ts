@@ -10,11 +10,11 @@ import {
   type JsonObject,
   type ListQuery,
   type MarketType,
+  parseTime,
   type RangeQuery,
   redact,
   VERSION,
 } from '../client/index.js';
-import { parseTime } from './time.js';
 
 /**
  * The `hoko` CLI, as a pure function of (argv, env, io) so tests can drive it
@@ -37,14 +37,9 @@ export interface CliDeps {
   now?: () => number;
 }
 
-const LIST_OPTIONS = [
-  'limit',
-  'cursor',
-  'max-pages',
-  'exchange',
-  'market-type',
-  'symbol',
-] as const;
+/** Paging + exchange: every list takes these */
+const PAGE_OPTIONS = ['limit', 'cursor', 'max-pages', 'exchange'] as const;
+const LIST_OPTIONS = [...PAGE_OPTIONS, 'market-type', 'symbol'] as const;
 const RANGE_OPTIONS = ['from', 'to'] as const;
 
 type OptionName =
@@ -99,16 +94,18 @@ const COMMANDS: Record<string, CommandSpec> = {
       '[--symbol <s>] [--market-type <m>] [--exchange <id>]',
     options: [...LIST_OPTIONS, ...RANGE_OPTIONS, 'attribution'],
   },
+  // The server has no symbol / market-type filter here, and would ignore one
+  // silently — returning everything while the caller thinks it filtered
   settlements: {
     summary: 'Option expiry delivery / exercise records',
     usage: 'hoko settlements [--from <t>] [--to <t>] [--exchange <id>]',
-    options: [...LIST_OPTIONS, ...RANGE_OPTIONS],
+    options: [...PAGE_OPTIONS, ...RANGE_OPTIONS],
   },
   funding: {
     summary: 'Perpetual funding payments',
     usage:
       'hoko funding [--from <t>] [--to <t>] [--symbol <s>] [--exchange <id>]',
-    options: [...LIST_OPTIONS, ...RANGE_OPTIONS],
+    options: [...PAGE_OPTIONS, ...RANGE_OPTIONS, 'symbol'],
   },
   notes: {
     summary:
@@ -116,6 +113,13 @@ const COMMANDS: Record<string, CommandSpec> = {
       'Read only when the user asks.',
     usage: 'hoko notes [--from <t>] [--to <t>] [--symbol <s>]',
     options: [...LIST_OPTIONS, ...RANGE_OPTIONS],
+  },
+  playbooks: {
+    summary:
+      'Trade playbooks (titles), or one in full with <id>. Private; needs ' +
+      'the notes permission. Read only when the user asks.',
+    usage: 'hoko playbooks [<id>]',
+    options: [],
   },
   sources: {
     summary: "Catalog of exchanges' public market-data APIs (no key needed)",
@@ -191,11 +195,11 @@ export async function run(
       return 0;
     }
     checkOptions(command, spec, values);
-    if (command !== 'sources' && rest.length > 0) {
-      throw new UsageError(`Unexpected argument: ${rest[0]}`);
-    }
-    if (command === 'sources' && rest.length > 1) {
-      throw new UsageError(`Unexpected argument: ${rest[1]}`);
+    // `sources` and `playbooks` take one optional positional
+    const maxPositionals =
+      command === 'sources' || command === 'playbooks' ? 1 : 0;
+    if (rest.length > maxPositionals) {
+      throw new UsageError(`Unexpected argument: ${rest[maxPositionals]}`);
     }
 
     const config = configFromEnv(env);
@@ -270,6 +274,10 @@ async function dispatch(
       return paged(v, (q) =>
         client.fundingPayments({ ...q, ...range(v, nowMs) }),
       );
+    case 'playbooks':
+      return rest[0] === undefined
+        ? client.tradePlaybooks()
+        : client.tradePlaybook(rest[0]);
     case 'notes':
       return paged(v, (q) => client.tradeNotes({ ...q, ...range(v, nowMs) }));
     case 'sources':
