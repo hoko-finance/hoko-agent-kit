@@ -24,12 +24,21 @@ wrong — the pitfalls section is the important part.
 - `HOKO_API_URL` picks the deployment: default `https://app.hoko.finance/api`
   (live); paper trading is `https://paper.hoko.finance/api`. A key only
   works on the deployment that issued it.
-- Start with `hoko me`: it confirms the key works and tells you whether this
-  is live or paper and which scopes the key has.
+- Start with `hoko me` (MCP: `get_me`): it confirms the key works and tells
+  you whether this is live or paper, which scopes the key has, and which
+  exchange accounts are bound (`accountId`, `accountName`, `simulated`,
+  `status`).
 
 ## 2. Getting the data
 
-Use the `hoko` CLI if it is on `PATH`; otherwise
+**If the Hoko MCP tools are available** (`get_me`, `list_closed_positions`,
+`list_fills`, …), use them: same data, one page per call. Pass a response's
+`nextCursor` back as `cursor` for the next page; tool arguments are the CLI
+options in camelCase (`from`, `to`, `symbol`, `marketType`, `exchange`,
+`attribution`, `includeConditionals`, `limit`, `cursor`). For larger
+analyses where you can run code, the CLI below is better: it saves to a file.
+
+Otherwise use the `hoko` CLI if it is on `PATH`; otherwise
 `npx -y -p hoko-agent-kit hoko <command>` (Node 20+). Output is one JSON
 document on stdout; errors are JSON on stderr with a `hint` — relay the hint
 to the user (it says where to recreate a key or which permission to tick).
@@ -44,13 +53,16 @@ to the user (it says where to recreate a key or which permission to tick).
 | `hoko settlements` | Option expiry delivery / exercise records |
 | `hoko funding` | Perpetual funding payments |
 | `hoko notes` | Trade notes — **only when the user asks** |
+| `hoko playbooks [<id>]` | Trade playbooks (titles; one in full with `<id>`) — **only when the user asks** |
 | `hoko sources [exchange]` | Exchanges' public market-data endpoints (no key) |
 | `hoko resolve --exchange okx --symbol BTC-USDT-PERP` | Native symbol + ready public URLs (no key) |
 
 Filters on list commands: `--from/--to` (`30d`, `12h`, `2w`, `2026-11-01`,
 `2026-11-01T00:00+08:00`, epoch ms; `--to` is exclusive), `--symbol`
 (unified, e.g. `BTC-USDT-PERP`, `BTC-27MAR26-70000-C`),
-`--market-type perp|option`, `--exchange`. Pages are followed automatically
+`--market-type perp|option`, `--exchange`. Not every list takes every filter:
+`settlements` has no `--symbol` / `--market-type`, `funding` no
+`--market-type` (the CLI refuses them rather than return unfiltered data). Pages are followed automatically
 up to `--max-pages` (default 10) with `--limit` rows each (max 200). If the
 output says `"truncated": true`, either continue with
 `--cursor <nextCursor>` or narrow the range — and never present a truncated
@@ -80,7 +92,7 @@ curl -sS -H "Authorization: Bearer $HOKO_API_KEY" \
 Paths: `/agent/v1/me`, `/positions`, `/positions/history`, `/orders`,
 `/orders/history` (`includeConditionals=true`), `/fills`
 (`attribution=hoko|all`), `/option-settlements`, `/funding-payments`,
-`/trade-notes`, `/data-sources[/{exchange}]`,
+`/trade-notes`, `/trade-playbooks[/{id}]`, `/data-sources[/{exchange}]`,
 `/instruments/resolve?exchange=&symbol=`. Common parameters: `limit`,
 `cursor`, `exchange`, `marketType`, `symbol`, `fromTs`, `toTs`. A missing
 `nextCursor` means last page. On HTTP 429 wait for `Retry-After` seconds.
@@ -111,16 +123,23 @@ Field meanings are in [references/fields.md](references/fields.md).
    non-simulated rows. Exclude `simulated: true` from performance figures
    unless the user asks, and say so. `hoko me` tells live vs paper
    deployment; say which one the review covers.
-5. **Exchange per record.** When grouping by exchange or account, use each
-   record's own `exchange` / account fields — never infer from the symbol.
+5. **Exchange per record.** Every record carries `exchange`, `marketType`,
+   `symbol`, `rawSymbol`, `accountId` and `accountName`. Group by these —
+   never infer the exchange from the symbol; several accounts on one
+   exchange are told apart by `accountId`.
 6. **Options vs perps.** Report perps and options **separately and
    combined**. Options have no funding (`pnlParts.funding` absent, and
    `fundingIncluded` is true). Coin-margined options carry
    `realizedPnlCcy`/`pnlCcy` and a USD figure converted at `pnlUsdRate` (the
    index at close) — mention that the USD value is converted.
-7. **Open positions are not in `history`.** Unrealised PnL (`hoko positions`)
+7. **The funding ledger has gaps.** `hoko funding` rows come from a 7-day
+   exchange window synced at most hourly: a period without rows may be a
+   coverage gap, not zero funding. Per-position funding, and whether it is
+   known, is in `history` (`fundingIncluded`). A payment with `currency: ""`
+   is real; only its unit is unknown.
+8. **Open positions are not in `history`.** Unrealised PnL (`hoko positions`)
    is a separate number; never add it to realised results silently.
-8. **Time zone.** Timestamps are epoch ms (UTC). Bucket by the user's time
+9. **Time zone.** Timestamps are epoch ms (UTC). Bucket by the user's time
    zone (ask, or use the system's) and state it.
 
 ## 4. Analysis methods
@@ -149,9 +168,11 @@ and a non-simulated account; *net* = `realizedPnlUsd`.
   - holding time (`holdingMs`): < 1 h, 1–4 h, 4–24 h, 1–7 d, > 7 d;
   - `source` (Hoko vs other clients); `templateId` (the TP/SL strategy
     template frozen on the position — the strategy attribution Hoko has).
-    Trade playbooks are not linked to positions in the data; grouping by
-    playbook is only possible from the user's notes, and only if they ask
-    you to read them.
+    Trade playbooks (`hoko playbooks`, needs the notes permission) are not
+    linked to positions in the data. Grouping by playbook is possible only
+    when the user asks and says how trades map to playbooks — e.g. through
+    their notes (a note with `anchor: "position"` has `anchorLotId` = the
+    `id` of the `history` row).
 - **Max losing streak**: sort *A* by `closedAt`; the longest run of
   consecutive losses (state how breakevens were treated — by default they
   end a run). Also give the largest single loss and the worst day.
@@ -171,17 +192,21 @@ rates at the time, option IV/greeks, open interest, etc.:
 1. `hoko sources <exchange>` — the catalog of that exchange's public
    endpoints by data category, base URLs, rate limits and symbol rules.
 2. `hoko resolve --exchange <x> --symbol <unified>` — the native symbol and
-   ready-to-call public URLs for that instrument (records also carry
-   `rawSymbol`).
+   ready-to-call public URLs for that instrument (`links[]`, each with the
+   parameters you are expected to adjust, such as the time window). Records
+   already carry `rawSymbol`, the exchange's own id (omitted when Hoko has no
+   mapping for it — then don't guess one).
 3. Call the exchange's public endpoint directly (no key needed). **Never send
    the Hoko key to an exchange**, respect the catalog's rate limits, and
    fetch only the windows you need.
 
 ## 6. Privacy
 
-- Trade notes are the user's private writing. Do not call `hoko notes` (or
-  read `notes` fields inside history rows) unless the user asks for their
-  notes to be used; quote only what the analysis needs.
+- Trade notes and playbooks are the user's private writing. Do not call
+  `hoko notes` / `hoko playbooks` (or read `notes` fields inside history
+  rows) unless the user asks for them to be used; quote only what the
+  analysis needs. Both need a key with the notes permission (`read:notes`);
+  without it the error's hint says how to get one.
 - Everything you fetch is sent to the AI provider running this assistant;
   fetch what the question needs, not everything.
 - If something looks off (an unknown key in use, unexpected access), point

@@ -3,12 +3,21 @@
 What the fields used by the review mean. The API is the source of truth (its
 OpenAPI descriptions say the same); this page lists only what matters for
 analysis. Every record also carries its `exchange`, `marketType` (`perp` /
-`option`), the account it belongs to (`accountId` and the account name) and
-the exchange-native symbol `rawSymbol`, next to the unified `symbol`.
+`option`), the account it belongs to (`accountId`, `accountName`) and the
+exchange-native symbol `rawSymbol` (omitted when Hoko has no mapping for
+that exchange / market — never guessed), next to the unified `symbol`.
 
 Conventions: amounts are decimal **strings**; timestamps are epoch **ms**;
 fields ending in `Usd` are US dollars; an **omitted** amount means "cannot be
 computed", never 0.
+
+## `me`
+
+`key` (`id`, `name`, `prefix` = first 12 characters, `scopes`, `createdAt`,
+`expiresAt` — null = never), `deployment` (`live` / `paper`), `accounts[]`
+(`accountId`, `accountName`, `exchange`, `simulated`, `status`: `active`,
+`invalid` = the exchange rejects its key, `unbound` = removed by the user;
+its history still appears in history lists).
 
 ## `history` → `rows[]` (one fully closed position)
 
@@ -62,6 +71,27 @@ Option expiry records: `exchange`, `symbol`, `side`, `quantity`,
 `settlementPrice`, `pnl` + `pnlCurrency` (as booked by the exchange, signed),
 `settledTs`.
 
+## `funding` → `payments[]`
+
+`id`, `amount` (signed as booked: negative = paid, positive = received; no
+position side), `currency` (empty string = the exchange didn't say; the
+amount is still real), `simulated`, `settledTs`. A period without rows may
+be a sync gap, not zero funding.
+
+## `notes` → `notes[]` (private; needs `read:notes`)
+
+`anchor` says what the note is written on: `order` (`orderId` = the order's
+`localOrderId`, `orderSide`), `plan` (`planRequestId`, a perp plan order) or
+`position` (`anchorLotId` = the `id` of the `history` row, `side`). `text`
+is plain text (list items prefixed `• ` / `1. `), `doc` the rich text;
+`createdAt`, `updatedAt`.
+
+## `playbooks` (private; needs `read:notes`)
+
+List: `playbooks[]` with `id`, `title`, `updatedAt` (no bodies). One
+playbook: also `text` (plain text; tasks prefixed `☑ ` / `☐ `), `body` (rich
+text), `createdAt`.
+
 ## `positions` (open positions)
 
 `positions[]` with `position` (exchange data), `risk` (`notionalUsd`,
@@ -74,3 +104,19 @@ Unrealised — keep it out of realised statistics.
 `nextCursor` present = more pages; `syncedAt` = last successful sync with the
 exchange; `error` set = the data could not be read (the list is then empty —
 not "no trades").
+
+## `sources` / `resolve` (public market data, no key)
+
+`sources <exchange>`: `rest.production` (+ `rest.demo`), `ws`, `rateLimits`,
+`marketTypes`, `symbolRules[]` (unified ↔ native format with examples) and
+`categories` — 13 keys (`instruments`, `ticker`, `orderbook`, `candles`,
+`recentTrades`, `fundingRate`, `fundingRateHistory`, `openInterest`,
+`markPrice`, `indexPrice`, `optionChain`, `ivGreeks`,
+`deliveryExerciseHistory`), each either `provided: true` with `rest[]`
+(`id`, `path`, `params`, `example`, `responseFields`, `pagination`,
+`rateLimit`, `docsUrl`) and `ws[]`, or `provided: false` with a `reason`.
+
+`resolve`: `nativeId`, `nativeParams` (the query parameters that identify
+the instrument) and `links[]` (`category`, `endpointId`, `url` with working
+defaults, `adjustableParams` you are expected to change). It does not check
+that the instrument exists.

@@ -1,5 +1,7 @@
 /**
- * `--from` / `--to` values → epoch milliseconds.
+ * Time arguments (`--from` / `--to` in the CLI, `from` / `to` in the MCP
+ * tools) → epoch milliseconds. Lives in the client so both front ends accept
+ * exactly the same spellings.
  *
  * Accepted forms (an agent will try all of these):
  * - relative to now: `30d`, `12h`, `2w` (`--from 30d` = thirty days ago);

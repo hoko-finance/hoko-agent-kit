@@ -13,6 +13,7 @@ export {
   type ListQuery,
   type MarketType,
   type OrderHistoryQuery,
+  type PageQuery,
   parseRetryAfter,
   type RangeQuery,
 } from './client.js';
@@ -30,4 +31,5 @@ export {
   DEFAULT_MAX_PAGES,
 } from './paginate.js';
 export { redact } from './redact.js';
+export { parseTime } from './time.js';
 export { VERSION } from './version.js';

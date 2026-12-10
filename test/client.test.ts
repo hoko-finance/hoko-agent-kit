@@ -241,7 +241,11 @@ describe('the key never leaks', () => {
 
   test('redact masks the exact key and any hk_ token', () => {
     expect(redact(`a ${TEST_KEY} b`, TEST_KEY)).toBe('a [REDACTED] b');
-    expect(redact('x hk_abcdefghijk y')).toBe('x hk_[REDACTED] y');
+    expect(redact('x hk_abcdefghijklmnop y')).toBe('x hk_[REDACTED] y');
+    // The 12-character prefix /me returns stays readable
+    expect(redact('"prefix":"hk_AbCdEfGhI"', TEST_KEY)).toBe(
+      '"prefix":"hk_AbCdEfGhI"',
+    );
   });
 });
 
