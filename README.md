@@ -63,17 +63,18 @@ npx -y -p hoko-agent-kit@0.1.0 hoko-mcp
 ### Remote server (nothing to install)
 
 > **Status:** the remote server ships with the next Hoko release; until it is
-> deployed these URLs answer 404. The client steps below follow each
+> deployed this URL doesn't answer. The client steps below follow each
 > client's documentation and have not all been tried yet.
 
 Hoko also runs the same read-only tools as a remote MCP server (Streamable
 HTTP). This is the only way in for clients that can't run local programs —
 claude.ai on the web and mobile, ChatGPT — and it works in the others too.
 
-| Deployment | MCP server URL |
-| --- | --- |
-| Live (Hoko Terminal) | `https://app.hoko.finance/api/mcp` |
-| Paper trading | `https://paper.hoko.finance/api/mcp` |
+MCP server URL: **`https://mcp.hoko.finance/mcp`** (Hoko Terminal, live).
+
+Paper trading has no remote server for now: use the local server (below)
+with a key from the paper-trading site and
+`HOKO_API_URL=https://paper.hoko.finance/api`.
 
 Two ways to sign in:
 
@@ -100,7 +101,7 @@ Per client:
 - **Claude Code:**
 
   ```bash
-  claude mcp add --transport http hoko https://app.hoko.finance/api/mcp
+  claude mcp add --transport http hoko https://mcp.hoko.finance/mcp
   ```
 
   then run `/mcp` in Claude Code to sign in. Or with a key instead of
@@ -108,14 +109,14 @@ Per client:
   given is refused, so remove the header if the key is revoked):
 
   ```bash
-  claude mcp add --transport http hoko https://app.hoko.finance/api/mcp --header "Authorization: Bearer $HOKO_API_KEY"
+  claude mcp add --transport http hoko https://mcp.hoko.finance/mcp --header "Authorization: Bearer $HOKO_API_KEY"
   ```
 
 - **Codex CLI** (`~/.codex/config.toml`):
 
   ```toml
   [mcp_servers.hoko]
-  url = "https://app.hoko.finance/api/mcp"
+  url = "https://mcp.hoko.finance/mcp"
   # with a key; leave this out and run `codex mcp login hoko` for OAuth
   bearer_token_env_var = "HOKO_API_KEY"
   ```
@@ -127,7 +128,7 @@ Per client:
   {
     "mcpServers": {
       "hoko": {
-        "url": "https://app.hoko.finance/api/mcp",
+        "url": "https://mcp.hoko.finance/mcp",
         "headers": { "Authorization": "Bearer ${env:HOKO_API_KEY}" }
       }
     }
@@ -140,7 +141,7 @@ Per client:
   {
     "mcpServers": {
       "hoko": {
-        "httpUrl": "https://app.hoko.finance/api/mcp",
+        "httpUrl": "https://mcp.hoko.finance/mcp",
         "headers": { "Authorization": "Bearer $HOKO_API_KEY" }
       }
     }
@@ -408,8 +409,9 @@ Key 只在签发它的部署上有效：实盘 `https://app.hoko.finance/api`（
 - **Claude Desktop / Cursor / 其他 MCP 客户端**：命令
   `npx -y -p hoko-agent-kit@0.1.0 hoko-mcp`，环境变量 `HOKO_API_KEY`
   （与可选的 `HOKO_API_URL`），JSON 示例见上文。
-- **远程服务器（免安装）**：随下一次 Hoko 发版上线（上线前这两个地址回 404）。
-  实盘 `https://app.hoko.finance/api/mcp`，模拟交易 `https://paper.hoko.finance/api/mcp`。
+- **远程服务器（免安装）**：随下一次 Hoko 发版上线（上线前地址无响应）。
+  地址 `https://mcp.hoko.finance/mcp`（实盘 Hoko Terminal）。模拟交易暂不提供远程服务器，
+  请用本地服务器 + 模拟交易站点的 Key（`HOKO_API_URL=https://paper.hoko.finance/api`）。
   claude.ai（网页 / 桌面 / 手机）、ChatGPT 只能用这种方式：添加自定义连接器，按提示
   「用 Hoko 登录」（OAuth），在 Hoko 的授权页确认即可；授权页会写明是哪个应用、授权
   发往哪里，读取交易笔记是单独的选项、默认不勾。已授权的应用在 **设置 → 已授权的
